@@ -271,7 +271,7 @@ private fun fold(s: String) = java.text.Normalizer.normalize(s.trim().lowercase(
 
     Page {
         Text("${f.driver.title} · ${f.host}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (busy) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text(if (f.driver.pairing == Pairing.ACCEPT_ON_SCREEN) T.ACCEPT(l) else T.CONNECTING(l)) }
+        if (busy) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text(if (f.driver == Driver.ADB) T.ACCEPT_ADB(l) else if (f.driver.pairing == Pairing.ACCEPT_ON_SCREEN) T.ACCEPT(l) else T.CONNECTING(l)) }
         error?.let { Status(it(l), false) }
         when (f.driver.pairing) {
             Pairing.CODE_ON_SCREEN -> if (pairing != null) {

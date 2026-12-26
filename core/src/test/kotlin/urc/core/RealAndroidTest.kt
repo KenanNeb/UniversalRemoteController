@@ -25,6 +25,11 @@ class RealAndroidTest {
         thread(isDaemon = true) {
             while (!done.get()) {
                 val s = screen()
+                // Ticked, the phone is remembered; without the tick Android asks again on every connection.
+                Regex("checkable=\"true\" checked=\"false\"[^>]*bounds=\"\\[(\\d+),(\\d+)]\\[(\\d+),(\\d+)]\"").find(s)?.takeIf { "debugging" in s }?.let { m ->
+                    val (a, b, c, d) = m.destructured
+                    adb("shell", "input", "tap", "${(a.toInt() + c.toInt()) / 2}", "${(b.toInt() + d.toInt()) / 2}")
+                }
                 Regex("text=\"(?:Always allow|Allow|OK)\"[^>]*class=\"android.widget.Button\"[^>]*bounds=\"\\[(\\d+),(\\d+)]\\[(\\d+),(\\d+)]\"").find(s)?.let { m ->
                     asked.set(true); val (a, b, c, d) = m.destructured
                     adb("shell", "input", "tap", "${(a.toInt() + c.toInt()) / 2}", "${(b.toInt() + d.toInt()) / 2}")
@@ -60,7 +65,7 @@ class RealAndroidTest {
             p.finish(code); println("TV: paired with the code from the screen")
         }
         AndroidTv(cfg).use { r ->
-            r.connect(); println("TV: connected, volume ${r.volume()}")
+            val t = System.currentTimeMillis(); r.connect(); println("TV: connected after ${System.currentTimeMillis() - t} ms, volume ${r.volume()}")
             repeat(2) { r.press(Key.VOL_DOWN) }; Thread.sleep(1500)
             val v = volume(); r.press(Key.VOL_UP); Thread.sleep(1500)
             println("TV: volume $v -> ${volume()}"); assertEquals(v + 1, volume())

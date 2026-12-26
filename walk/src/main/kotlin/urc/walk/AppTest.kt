@@ -53,7 +53,8 @@ class AppTest {
         press("Səsi artır"); press("Yandır/söndür"); shot("tv")
         press("Geri")
 
-        tap("Cihaz əlavə et"); tap("İnfraqırmızı"); tap("Kondisioner"); tap("Beko")
+        tap("Cihaz əlavə et"); tap("İnfraqırmızı"); tap("Kondisioner")
+        see(By.clazz("android.widget.EditText"), "brand search").text = "beko"; tap("Beko")
         tap("Bəli, işləyir"); tap("Yadda saxla")
         press("Yandır"); press("İstilik −"); see(By.text("23°"), "23°"); shot("ac")
         press("Geri"); shot("home")

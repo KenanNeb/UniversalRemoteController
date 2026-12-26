@@ -154,8 +154,15 @@ class AndroidTv(private val cfg: DeviceConfig) : MappedRemote<Any>(KEYS) {
         if (sock != null && dead.get() == null) return
         close()
         if (cfg["paired"] == null) throw RemoteException(Problem.NEEDS_PAIRING)
-        val s = tls(cfg, cfg.port)
-        s.soTimeout = 0
+        // Right after pairing the TV reloads its list of known phones and drops connections for a moment.
+        var s: SSLSocket? = null
+        for (attempt in 1..5) {
+            try { s = tls(cfg, cfg.port); break } catch (e: RemoteException) {
+                if (attempt == 5 || e.cause !is javax.net.ssl.SSLException) throw e
+                Thread.sleep(700)
+            }
+        }
+        s!!.soTimeout = 0
         sock = s; dead.set(null); started = false
         Thread({ loop(s) }, "atv-reader").apply { isDaemon = true }.start()
         val end = System.currentTimeMillis() + 6000

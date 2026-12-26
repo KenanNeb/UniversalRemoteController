@@ -74,6 +74,8 @@ enum class T(private vararg val s: String) {
     CONNECT("Qoşul", "Bağlan", "Подключить", "Connect"),
     CONNECTING("Qoşulur…", "Bağlanıyor…", "Подключение…", "Connecting…"),
     ACCEPT("Cihazın ekranında sual çıxanda icazə ver.", "Cihazın ekranında soru çıkınca izin ver.", "Когда на экране устройства появится вопрос, разрешите подключение.", "When a question appears on the device's screen, allow it."),
+    ACCEPT_ADB("Cihazın ekranında sual çıxanda «Həmişə icazə ver» xanasını işarələ və razılaş.", "Cihazın ekranında soru çıkınca «Her zaman izin ver» kutusunu işaretle ve onayla.",
+        "Когда на экране устройства появится вопрос, отметьте «Всегда разрешать» и согласитесь.", "When a question appears on the device's screen, tick “Always allow” and accept."),
     CODE("Televizorun ekranındakı kodu yaz", "Televizyon ekranındaki kodu yaz", "Введите код с экрана телевизора", "Type the code shown on the TV"),
     BRIDGE_BUTTON("Hue körpüsünün yumru düyməsinə bas, sonra 30 saniyə içində «Qoşul» seç.", "Hue köprüsündeki yuvarlak düğmeye bas, sonra 30 saniye içinde «Bağlan»ı seç.",
         "Нажмите круглую кнопку на мосте Hue и в течение 30 секунд выберите «Подключить».", "Press the round button on the Hue bridge, then choose “Connect” within 30 seconds."),
