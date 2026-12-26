@@ -1,5 +1,5 @@
 plugins {
-    id("com.android.application") version "8.13.0"
+    id("com.android.application")
     kotlin("android")
     kotlin("plugin.compose")
     kotlin("plugin.serialization")

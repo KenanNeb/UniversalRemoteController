@@ -18,5 +18,5 @@ tasks.test {
     useJUnitPlatform()
     // The infrared database is built into the app's assets; tests read the very same file.
     systemProperty("irdb", rootProject.file("app/src/main/assets/irdb").path)
-    testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+    testLogging { showStandardStreams = System.getenv("REAL_ADB") != null || System.getenv("REAL_TV") != null; events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }
