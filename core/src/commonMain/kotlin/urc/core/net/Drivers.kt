@@ -11,6 +11,8 @@ enum class Pairing {
     PRESS_BUTTON,
     /** User name and password, set in the device's own settings; may be empty. */
     LOGIN,
+    /** A secret the owner has to look up elsewhere. */
+    TOKEN,
 }
 
 /** Every kind of network device the app can talk to. [id] is stored with saved devices, so it must not change. */
@@ -39,9 +41,12 @@ enum class Driver(
     WIZ("wiz", "WiZ", Category.LIGHT, 38899, Pairing.NONE, ::Wiz),
     LIFX("lifx", "LIFX", Category.LIGHT, 56700, Pairing.NONE, ::Lifx),
     TASMOTA("tasmota", "Tasmota", Category.LIGHT, 80, Pairing.NONE, ::Tasmota),
-    SHELLY("shelly", "Shelly", Category.LIGHT, 80, Pairing.NONE, ::Shelly);
+    SHELLY("shelly", "Shelly", Category.LIGHT, 80, Pairing.NONE, ::Shelly),
+    VALETUDO("valetudo", "Valetudo", Category.VACUUM, 80, Pairing.LOGIN, ::Valetudo),
+    ROOMBA("roomba", "iRobot Roomba", Category.VACUUM, 8883, Pairing.PRESS_BUTTON, ::Roomba, { Roomba.pair(it) }),
+    MI_VACUUM("mi-vacuum", "Xiaomi / Roborock", Category.VACUUM, 54321, Pairing.TOKEN, ::MiVacuum);
 
-    enum class Category { TV, BOX, AUDIO, LIGHT }
+    enum class Category { TV, BOX, AUDIO, LIGHT, VACUUM }
 
     /** Discovery alone cannot supply what a DLNA player needs typed by hand. */
     val manual get() = this != UPNP

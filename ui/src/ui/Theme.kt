@@ -109,6 +109,8 @@ fun Key.icon(): ImageVector? = when (this) {
     Key.LIGHT -> Icons.Filled.Lightbulb
     Key.TIMER -> Icons.Filled.Timer
     Key.BLUETOOTH -> Icons.Filled.Bluetooth
+    Key.DOCK -> Icons.Filled.Home
+    Key.FIND -> Icons.Filled.LocationOn
     else -> null
 }
 
@@ -122,11 +124,14 @@ fun kindIcon(kind: String): ImageVector = when (kind) {
     "fan" -> Icons.Filled.Air
     "heater" -> Icons.Filled.LocalFireDepartment
     "light" -> Icons.Filled.Lightbulb
+    "vacuum" -> Icons.Filled.CleaningServices
+    "toy" -> Icons.Filled.SmartToy
+    "vehicle" -> Icons.Filled.SportsEsports
     else -> Icons.Filled.SettingsRemote
 }
 
 fun kindName(kind: String): T = when (kind) {
     "tv" -> T.KIND_TV; "ac" -> T.KIND_AC; "audio" -> T.KIND_AUDIO; "box" -> T.KIND_BOX; "disc" -> T.KIND_DISC
-    "projector" -> T.KIND_PROJECTOR; "fan" -> T.KIND_FAN; "heater" -> T.KIND_HEATER; "light" -> T.KIND_LIGHT; else -> T.KIND_OTHER
+    "projector" -> T.KIND_PROJECTOR; "fan" -> T.KIND_FAN; "heater" -> T.KIND_HEATER; "light" -> T.KIND_LIGHT; "vacuum" -> T.KIND_VACUUM; "toy" -> T.KIND_TOY; "vehicle" -> T.VEHICLE; else -> T.KIND_OTHER
 }
-val kindOrder = listOf("tv", "ac", "audio", "box", "light", "fan", "projector", "disc", "heater", "other")
+val kindOrder = listOf("tv", "ac", "audio", "box", "light", "fan", "vacuum", "projector", "disc", "heater", "toy", "other")

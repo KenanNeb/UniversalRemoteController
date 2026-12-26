@@ -4,6 +4,7 @@ import androidx.compose.runtime.*
 import kotlinx.coroutines.*
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlin.concurrent.Volatile
 import urc.core.Key
 import urc.core.ir.*
 import urc.core.net.*
@@ -12,8 +13,15 @@ import urc.core.sys.with
 
 /** What the screens need from the phone. The Android side implements it; tests use a stand-in. */
 interface Phone {
-    /** Null when the phone has no infrared sender. */
+    /** The phone's own infrared sender, if it has one. */
     val ir: IrSender?
+    /** What is plugged into the phone's socket. Compose state, so screens follow it. */
+    val adapter: Adapter?
+    /** Adapters that are only a sound plug with light diodes. */
+    val sound: IrSender?
+    /** Bluetooth Low Energy for toys, once [allowBle] said yes. */
+    val ble: Ble?
+    fun allowBle(done: (Boolean) -> Unit)
     val bluetooth: BtKeyboard?
     val db: IrDb
     val systemLanguage: String
@@ -28,6 +36,9 @@ interface Phone {
     fun vibrate()
     fun pickRemoteFile(done: (name: String, text: String) -> Unit)
 }
+
+/** A plugged-in infrared adapter. Without [sender] it either waits for [allow] or is not known to the app. */
+class Adapter(val name: String, val details: String, val sender: IrSender?, val allow: (() -> Unit)? = null)
 
 /** The phone acting as a Bluetooth keyboard and media remote. */
 interface BtKeyboard {
@@ -56,7 +67,7 @@ interface BtKeyboard {
 
 @Serializable data class Prefs(
     val language: String? = null, val vibrate: Boolean = true,
-    /** "phone", "broadlink" or "tasmota" */
+    /** "phone" (a plugged-in adapter first, then the phone itself), "sound", "broadlink" or "tasmota" */
     val sender: String = "phone", val senderHost: String = "", val senderCreds: Map<String, String> = emptyMap(), val senderName: String = "",
 )
 
@@ -72,6 +83,10 @@ sealed class Screen {
     data class Pair(val found: Found) : Screen()
     data object Manual : Screen()
     data object Bluetooth : Screen()
+    data object Vehicles : Screen()
+    data class VehicleSetup(val toy: Toy) : Screen()
+    data object VehicleScan : Screen()
+    data class Teach(val kind: String) : Screen()
     data class Remote(val id: String) : Screen()
     data object Settings : Screen()
 }
@@ -94,7 +109,8 @@ class AppState(val phone: Phone, private val scope: CoroutineScope, val io: Coro
     val sender: IrSender? get() = when (prefs.sender) {
         "broadlink" -> box ?: Broadlink(DeviceConfig(prefs.senderHost, 80, prefs.senderCreds)).also { box = it }
         "tasmota" -> TasmotaIr(DeviceConfig(prefs.senderHost, 80))
-        else -> phone.ir
+        "sound" -> phone.sound
+        else -> phone.adapter?.sender ?: phone.ir
     }
     private var box: IrSender? = null
     @OptIn(ExperimentalCoroutinesApi::class) private val line = io.limitedParallelism(1)
@@ -135,6 +151,19 @@ class AppState(val phone: Phone, private val scope: CoroutineScope, val io: Coro
             add(Device(id, name, kind, "ir", ac = Ac(false, s.mode, s.fan, s.swing, s.temp)))
         } else addRemote(id, kind, name, phone.db.remote(model))
     }
+
+    // Learning from another remote
+    private var teaching = 0
+    fun teachStop() { teaching++ }
+    /** Waits for one button of the old remote. */
+    fun teach(done: (IrCode?) -> Unit) {
+        val my = ++teaching
+        scope.launch(line) {
+            val s = runCatching { (sender as? IrLearner)?.learn(15_000) { teaching != my } }.getOrNull()
+            withContext(Dispatchers.Main) { if (teaching == my) done(s?.let { IrCode("R${it.frequency}:" + it.pattern.joinToString(",")) }) }
+        }
+    }
+    fun addTaught(kind: String, name: String, r: IrRemote) = addRemote(newId(), kind, name, r)
     private fun addRemote(id: String, kind: String, name: String, r: IrRemote) =
         add(Device(id, name, kind, "ir", r.keys.mapValues { it.value.text }, r.extras.map { Extra(it.first, it.second.text) }))
 
@@ -145,8 +174,11 @@ class AppState(val phone: Phone, private val scope: CoroutineScope, val io: Coro
     }
 
     fun addNet(f: Found, cfg: DeviceConfig) = add(Device(newId(), f.name.ifBlank { f.driver.title }, when (f.driver.category) {
-        Driver.Category.TV -> "tv"; Driver.Category.BOX -> "box"; Driver.Category.AUDIO -> "audio"; Driver.Category.LIGHT -> "light"
+        Driver.Category.TV -> "tv"; Driver.Category.BOX -> "box"; Driver.Category.AUDIO -> "audio"; Driver.Category.LIGHT -> "light"; Driver.Category.VACUUM -> "vacuum"
     }, "net", driver = f.driver.id, host = f.host, port = f.port, creds = cfg.creds))
+
+    fun addVehicle(t: Toy, name: String, host: String, port: Int = 0) =
+        add(Device(newId(), name, "vehicle", "toy", driver = t.id, host = host, port = port, creds = mapOf("name" to name)))
 
     fun addBt() {
         val b = phone.bluetooth ?: return
@@ -258,6 +290,7 @@ class AppState(val phone: Phone, private val scope: CoroutineScope, val io: Coro
     fun setColor(d: Device, rgb: Int) = withLive(d) { it.color?.invoke(rgb) }
 
     private fun disconnect() {
+        stopVehicle()
         link = Link.IDLE; linkProblem = null; liveKeys = emptySet(); level = null; levelKind = null; hasColor = false
         scope.launch(line) { live?.close(); live = null; liveId = null }
     }
@@ -268,11 +301,55 @@ class AppState(val phone: Phone, private val scope: CoroutineScope, val io: Coro
         disconnect(); devices.removeAll { it.id == d.id }; store(); home(Screen.Pair(f))
     }
 
+    // ------------------------------------------------------------ vehicles
+
+    /** Where the sticks stand now; the loop below keeps sending it. */
+    @Volatile var motion = Motion.REST
+    var battery by mutableStateOf<Int?>(null); private set
+    private var vehicle: Vehicle? = null
+    private var driving: Job? = null
+
+    fun startVehicle(d: Device) {
+        val toy = Toy.of(d.driver) ?: return
+        stopVehicle()
+        link = Link.CONNECTING; linkProblem = null; motion = Motion.REST
+        driving = scope.launch(io) {
+            try {
+                toy.open(Reach(config(d), { sender }, phone.ble)).use { v ->
+                    v.connect(); vehicle = v
+                    withContext(Dispatchers.Main) { link = Link.READY; battery = v.battery }
+                    var rest = 0
+                    while (isActive) {
+                        val m = motion
+                        rest = if (m.isRest) rest + 1 else 0
+                        // Standing still is repeated a few times and then, for infrared, not any more.
+                        if (toy.way != Toy.Way.IR || rest < 6) v.drive(m)
+                        delay(if (toy.way == Toy.Way.IR) 20 else 100)
+                    }
+                }
+            } catch (e: Exception) { if (e !is CancellationException) fail(e) } finally { vehicle = null }
+        }
+    }
+    fun act(a: Act) {
+        val v = vehicle ?: return
+        if (prefs.vibrate) phone.vibrate()
+        scope.launch(io) {
+            try { v.act(a); withContext(Dispatchers.Main) { battery = v.battery; message = null } } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                withContext(Dispatchers.Main) { message = ((e as? RemoteException)?.problem ?: Problem.UNREACHABLE).text() }
+            }
+        }
+    }
+    /** Lets go of the sticks, also when the app leaves the screen. */
+    fun rest() { motion = Motion.REST }
+    private fun stopVehicle() { rest(); driving?.cancel(); driving = null; battery = null }
+
     // ------------------------------------------------------------ keys
 
     fun keysOf(d: Device): Set<Key> = when (d.via) {
         "ir" -> d.keys.keys
         "bt" -> phone.bluetooth?.keys.orEmpty()
+        "toy" -> emptySet()
         else -> liveKeys.ifEmpty { knownKeys(d) }
     }
     /** Before the first connection the layout is drawn from what the driver can do. */

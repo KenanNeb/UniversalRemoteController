@@ -37,9 +37,13 @@ import urc.core.net.*
             Screen.Scan -> { Bar(app, T.VIA_WIFI(l)); Scan(app) }
             Screen.Manual -> { Bar(app, T.MANUAL(l)); Manual(app) }
             is Screen.Pair -> { Bar(app, s.found.name.ifBlank { s.found.driver.title }); PairScreen(app, s.found) }
+            Screen.Vehicles -> { Bar(app, T.VEHICLE(l)); VehiclesScreen(app) }
+            is Screen.VehicleSetup -> { Bar(app, s.toy.title); VehicleSetup(app, s.toy) }
+            Screen.VehicleScan -> { Bar(app, T.VEHICLE(l)); VehicleScan(app) }
+            is Screen.Teach -> { Bar(app, T.TEACH(l)); TeachScreen(app, s.kind) }
             Screen.Bluetooth -> { Bar(app, T.VIA_BT(l)); BtScreen(app) }
             Screen.Settings -> { Bar(app, T.SETTINGS(l)); SettingsScreen(app) }
-            is Screen.Remote -> app.device(s.id)?.let { d -> Bar(app, d.name) { DeviceMenu(app, d) }; RemoteScreen(app, d) }
+            is Screen.Remote -> app.device(s.id)?.let { d -> Bar(app, d.name) { DeviceMenu(app, d) }; if (d.via == "toy") DriveScreen(app, d) else RemoteScreen(app, d) }
         }
     }
 }
@@ -89,7 +93,7 @@ import urc.core.net.*
                     Icon(kindIcon(d.kind), null, Modifier.size(30.dp), tint = MaterialTheme.colorScheme.primary)
                     Column {
                         Text(d.name, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(when (d.via) { "ir" -> T.VIA_IR(l); "net" -> T.VIA_WIFI(l); else -> T.VIA_BT(l) }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(when (d.via) { "ir" -> T.VIA_IR(l); "net" -> T.VIA_WIFI(l); "bt" -> T.VIA_BT(l); else -> Toy.of(d.driver)?.title.orEmpty() }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -100,7 +104,7 @@ import urc.core.net.*
     }
 }
 
-@Composable private fun Row2(icon: ImageVector, title: String, text: String? = null, onClick: () -> Unit) {
+@Composable internal fun Row2(icon: ImageVector, title: String, text: String? = null, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surfaceVariant).clickable(onClick = onClick).padding(18.dp).heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.primary)
         Spacer(Modifier.width(16.dp))
@@ -111,7 +115,7 @@ import urc.core.net.*
     }
 }
 
-@Composable private fun Page(content: @Composable ColumnScope.() -> Unit) =
+@Composable internal fun Page(content: @Composable ColumnScope.() -> Unit) =
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
 
 @Composable private fun AddScreen(app: AppState) = Page {
@@ -119,16 +123,30 @@ import urc.core.net.*
     Text(T.HOW(l), color = MaterialTheme.colorScheme.onSurfaceVariant)
     Row2(Icons.Filled.SettingsRemote, T.VIA_IR(l), T.VIA_IR_TEXT(l)) { app.open(Screen.IrKind) }
     Row2(Icons.Filled.Wifi, T.VIA_WIFI(l), T.VIA_WIFI_TEXT(l)) { app.open(Screen.Scan) }
-    Row2(Icons.Filled.Bluetooth, T.VIA_BT(l), T.VIA_BT_TEXT(l)) { app.open(Screen.Bluetooth) }
+    Row2(kindIcon("vehicle"), T.VEHICLE(l), T.VEHICLE_TEXT(l)) { app.open(Screen.Vehicles) }
+    if (app.phone.bluetooth != null) Row2(Icons.Filled.Bluetooth, T.VIA_BT(l), T.VIA_BT_TEXT(l)) { app.open(Screen.Bluetooth) }
     Row2(Icons.Filled.FolderOpen, T.VIA_FILE(l), T.VIA_FILE_TEXT(l)) { app.importFile() }
     app.message?.let { Status(it(l), false) }
 }
 
 // ---------------------------------------------------------------- infrared
 
+/** Says which adapter is in use, or what to do about one that cannot be used yet. */
+@Composable internal fun AdapterLine(app: AppState) {
+    val l = app.lang
+    val a = app.phone.adapter
+    when {
+        app.prefs.sender != "phone" -> {}
+        a?.sender != null -> Status("${T.ADAPTER_READY(l)}: ${a.name}", true)
+        a?.allow != null -> Button({ a.allow.invoke() }, Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(20.dp)) { Text(T.ADAPTER_ALLOW(l)) }
+        a != null -> Notice(T.ADAPTER_UNKNOWN(l), a.details)
+    }
+    if (app.sender == null && a == null) Notice(T.NO_IR(l), T.NO_IR_TEXT(l))
+}
+
 @Composable private fun IrKind(app: AppState) = Page {
     val l = app.lang
-    if (app.sender == null) Notice(T.NO_IR(l), T.NO_IR_TEXT(l))
+    AdapterLine(app)
     kindOrder.filter { it in app.phone.db.kinds }.forEach { k -> Row2(kindIcon(k), kindName(k)(l)) { app.open(Screen.IrBrand(k)) } }
 }
 
@@ -138,6 +156,7 @@ import urc.core.net.*
     val brands = remember(kind) { app.phone.db.brands(kind) }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
         item { OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth(), placeholder = { Text(T.SEARCH(l)) }, leadingIcon = { Icon(Icons.Filled.Search, null) }, singleLine = true, shape = RoundedCornerShape(18.dp)) }
+        if (app.sender is IrLearner && kind != "ac") item { TextButton({ app.open(Screen.Teach(kind)) }, Modifier.heightIn(min = 52.dp)) { Text(T.TEACH(l)) } }
         item { TextButton({ app.open(Screen.IrTry(kind, null)) }, Modifier.heightIn(min = 52.dp)) { Text(T.UNKNOWN_BRAND(l)) } }
         items(brands.filter { fold(q) in fold(it) }) { b ->
             Text(b, Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { app.open(Screen.IrTry(kind, b)) }.padding(vertical = 16.dp, horizontal = 8.dp), style = MaterialTheme.typography.titleMedium)
@@ -145,7 +164,6 @@ import urc.core.net.*
     }
 }
 
-/** Search does not mind missing dots and tails: "arcelik" finds "Arçelik". */
 /** Lets "arcelik" find "Arçelik". */
 private fun fold(s: String) = buildString {
     for (c in s.trim().lowercase()) { val i = FROM.indexOf(c); if (i >= 0) append(TO[i]) else if (c.isLetterOrDigit() || c == ' ') append(c) }
@@ -173,7 +191,7 @@ private const val TO = "iecsgouaaaaaaeeeeiiiioooouuunyszscrn"
         while (auto) { send(); delay(if (s.kind == "ac") 3000 else 1800); if (i < all.lastIndex) i++ else auto = false }
     }
     Page {
-        if (app.sender == null) Notice(T.NO_IR(l), T.NO_IR_TEXT(l))
+        AdapterLine(app)
         Text(T.TRY_TEXT(l), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text("${i + 1} / ${all.size}", style = MaterialTheme.typography.titleLarge)
@@ -231,7 +249,7 @@ private const val TO = "iecsgouaaaaaaeeeeiiiioooouuunyszscrn"
         else if (busy) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text(T.SCAN(l), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         else if (found.isEmpty()) Text(T.SCAN_NONE(l), color = MaterialTheme.colorScheme.onSurfaceVariant)
         found.sortedWith(compareBy({ it.driver.ordinal }, { it.name })).forEach { f ->
-            Row2(kindIcon(when (f.driver.category) { Driver.Category.TV -> "tv"; Driver.Category.BOX -> "box"; Driver.Category.AUDIO -> "audio"; else -> "light" }),
+            Row2(kindIcon(when (f.driver.category) { Driver.Category.TV -> "tv"; Driver.Category.BOX -> "box"; Driver.Category.AUDIO -> "audio"; Driver.Category.VACUUM -> "vacuum"; else -> "light" }),
                 f.name.ifBlank { f.driver.title }, "${f.driver.title} · ${f.host}") { app.open(Screen.Pair(f)) }
         }
         if (!busy) OutlinedButton({ run++ }, Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(20.dp)) { Text(T.SCAN_AGAIN(l)) }
@@ -258,7 +276,7 @@ private const val TO = "iecsgouaaaaaaeeeeiiiioooouuunyszscrn"
     var code by remember { mutableStateOf("") }
     var user by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    DisposableEffect(f) { onDispose { val p = pairing; if (p != null) CoroutineScope(Dispatchers.IO).launch { runCatching { p.close() } } } }
+    DisposableEffect(f) { onDispose { val p = pairing; if (p != null) CoroutineScope(app.io).launch { runCatching { p.close() } } } }
 
     fun work(block: () -> Unit, after: () -> Unit) {
         busy = true; error = null
@@ -283,8 +301,13 @@ private const val TO = "iecsgouaaaaaaeeeeiiiioooouuunyszscrn"
                 OutlinedTextField(code, { code = it.trim() }, Modifier.fillMaxWidth(), label = { Text(T.CODE(l)) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = if (f.driver == Driver.ANDROID_TV) KeyboardType.Ascii else KeyboardType.Number))
                 Button({ val c = code; work({ pairing!!.finish(c) }) { finish() } }, Modifier.fillMaxWidth().height(60.dp), enabled = !busy && code.length >= 4, shape = RoundedCornerShape(20.dp)) { Text(T.CONNECT(l)) }
             }
+            Pairing.TOKEN -> {
+                Text(T.TOKEN_TEXT(l), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedTextField(code, { code = it.trim() }, Modifier.fillMaxWidth(), label = { Text(T.TOKEN(l)) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii))
+                Button({ cfg["token"] = code; finish() }, Modifier.fillMaxWidth().height(60.dp), enabled = !busy && code.length == 32, shape = RoundedCornerShape(20.dp)) { Text(T.CONNECT(l)) }
+            }
             Pairing.PRESS_BUTTON -> {
-                Text(T.BRIDGE_BUTTON(l))
+                Text(if (f.driver == Driver.ROOMBA) T.ROOMBA_STEP(l) else T.BRIDGE_BUTTON(l))
                 Button({ work({ f.driver.pair!!(cfg).use { it.finish("") } }) { finish() } }, Modifier.fillMaxWidth().height(60.dp), enabled = !busy, shape = RoundedCornerShape(20.dp)) { Text(T.CONNECT(l)) }
             }
             Pairing.LOGIN -> {
@@ -328,8 +351,12 @@ private const val TO = "iecsgouaaaaaaeeeeiiiioooouuunyszscrn"
     }
     Divider()
     Text(T.IR_SENDER(l), fontWeight = FontWeight.SemiBold)
-    if (app.phone.ir != null) Row(Modifier.fillMaxWidth().clickable { app.change(p.copy(sender = "phone")) }, verticalAlignment = Alignment.CenterVertically) { RadioButton(p.sender == "phone", null, Modifier.padding(12.dp)); Text(T.IR_PHONE(l)) }
-    else Text(T.NO_IR(l), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    for ((id, name) in listOf("phone" to T.IR_PHONE(l)) + (if (app.phone.sound != null) listOf("sound" to T.IR_SOUND(l)) else emptyList()))
+        Row(Modifier.fillMaxWidth().clickable { app.change(p.copy(sender = id)) }, verticalAlignment = Alignment.CenterVertically) { RadioButton(p.sender == id, null, Modifier.padding(12.dp)); Text(name) }
+    app.phone.adapter.let { a ->
+        if (a == null) Text(T.ADAPTER_NONE(l), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        else { AdapterLine(app); if (a.sender != null) Text("${T.ADAPTER(l)}: ${a.details}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
     if (p.sender == "broadlink") Status("${T.READY(l)}: ${p.senderName} · ${p.senderHost}", true)
     OutlinedButton({ busy = true; scope.launch { boxes = withContext(app.io) { runCatching { app.phone.multicast { Broadlink.discover(app.neighbours()) } }.getOrDefault(emptyList()) }.filter { Broadlink.isRemote(it.type) }; busy = false } },
         Modifier.fillMaxWidth().height(56.dp), enabled = !busy, shape = RoundedCornerShape(20.dp)) { Text(T.IR_FIND(l)) }

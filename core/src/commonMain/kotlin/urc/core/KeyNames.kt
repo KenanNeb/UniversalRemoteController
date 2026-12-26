@@ -79,4 +79,6 @@ FLASH: flash
 STROBE: strobe
 FADE: fade
 SMOOTH: smooth
+DOCK: dock | home base | homebase | return to base | charge | recharge | charging | go home
+FIND: find | locate | find robot
 """

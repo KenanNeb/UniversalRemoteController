@@ -133,9 +133,9 @@ FLIPPER_TYPES = {
     "DVB-T": "box", "TV_Tuner": "box", "Streaming_Devices": "box", "Multimedia": "box", "Consoles": "box",
     "Computers": "box", "Fans": "fan", "ACs": "fan", "Air_Purifiers": "fan", "Humidifiers": "fan", "Heaters": "heater",
     "Fireplaces": "heater", "LED_Lighting": "light", "Monitors": "projector", "Touchscreen_Displays": "projector",
-    "Digital_Signs": "projector", "Whiteboards": "projector", "Vacuum_Cleaners": "other", "Cameras": "other",
+    "Digital_Signs": "projector", "Whiteboards": "projector", "Vacuum_Cleaners": "vacuum", "Cameras": "other",
     "Picture_Frames": "other", "Converters": "other", "KVMs": "other", "Clocks": "other", "Miscellaneous": "other",
-    "CCTV": "other", "Videoconferencing": "other", "Toys": "other",
+    "CCTV": "other", "Videoconferencing": "other", "Toys": "toy",
 }
 
 

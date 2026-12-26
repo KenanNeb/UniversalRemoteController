@@ -40,6 +40,7 @@ object Discovery {
                 service.startsWith("_androidtvremote2.") -> report(Found(Driver.ANDROID_TV, a, port, name))
                 service.startsWith("_hue.") -> report(Found(Driver.HUE, a, 80, name))
                 service.startsWith("_shelly.") -> report(Found(Driver.SHELLY, a, 80, name))
+                service.startsWith("_valetudo.") -> report(Found(Driver.VALETUDO, a, 80, name))
                 service.startsWith("_xbmc-jsonrpc-h.") -> report(Found(Driver.KODI, a, port, name))
             }
         } }
@@ -47,11 +48,16 @@ object Discovery {
             Driver.WIZ to """{"method":"getSystemConfig","params":{}}""".encodeToByteArray(),
             Driver.LIFX to byteArrayOf(36, 0, 0, 0x34) + "urc1".encodeToByteArray() + ByteArray(24) + byteArrayOf(2, 0, 0, 0),
             Driver.ONKYO to OnkyoIscp.packet("ECNQSTN", 'x'),
-        )) start("broadcast") { broadcast(driver.port, to("255.255.255.255"), q, ms) { a, r ->
+            Driver.ROOMBA to "irobotmcs".encodeToByteArray(),
+            Driver.MI_VACUUM to "21310020".unhex() + ByteArray(28) { -1 },
+        )) start("broadcast") { broadcast(if (driver == Driver.ROOMBA) 5678 else driver.port, to("255.255.255.255"), q, ms) { a, r ->
             val text = r.latin()
             when (driver) {
                 Driver.WIZ -> if ("moduleName" in text) report(Found(driver, a, driver.port, "WiZ " + Regex("\"moduleName\":\"([^\"]*)").find(text)?.groupValues?.get(1).orEmpty()))
                 Driver.LIFX -> if (r.size >= 36 && r[32].toInt() == 3) report(Found(driver, a, driver.port, "LIFX"))
+                Driver.ROOMBA -> Roomba.info(text)?.let { (id, name) -> report(Found(driver, a, driver.port, name, mapOf("blid" to id))) }
+                // Any Xiaomi device answers this, so it may also be a lamp or a plug.
+                Driver.MI_VACUUM -> if (r.size == 32 && r.be16(0) == 0x2131) report(Found(driver, a, driver.port, "Xiaomi"))
                 else -> Regex("ECN([^/]+)/(\\d{5})").find(text)?.let { report(Found(driver, a, it.groupValues[2].toInt(), it.groupValues[1])) }
             }
         } }
@@ -169,7 +175,7 @@ object Discovery {
     }
 
     private fun mdns(ms: Int, to: List<String>, on: (String, String, Int, String) -> Unit) {
-        val services = listOf("_androidtvremote2._tcp.local", "_hue._tcp.local", "_shelly._tcp.local", "_xbmc-jsonrpc-h._tcp.local")
+        val services = listOf("_androidtvremote2._tcp.local", "_hue._tcp.local", "_shelly._tcp.local", "_valetudo._tcp.local", "_xbmc-jsonrpc-h._tcp.local")
         Sys.datagram().use { s ->
             repeat(2) { for (n in services) for (a in to) runCatching { s.send(Dns.query(n), a, 5353) } }
             receive(s, ms) { p ->

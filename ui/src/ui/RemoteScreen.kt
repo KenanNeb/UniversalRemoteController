@@ -38,7 +38,7 @@ import kotlin.math.roundToInt
             val on = app.phone.bluetooth?.connected
             Status(on?.let { "${T.READY(l)}: $it" } ?: T.BT_WAIT(l), on != null)
         }
-        if (d.via == "ir" && app.sender == null) Notice(T.NO_IR(l), T.NO_IR_TEXT(l))
+        if (d.via == "ir") AdapterLine(app)
         app.message?.let { Status(it(l), false) }
         Column(Modifier.widthIn(max = 420.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
             if (d.kind == "ac") AcRemote(app, d) else Keys(app, d)
@@ -46,16 +46,16 @@ import kotlin.math.roundToInt
     }
 }
 
-@Composable private fun LinkLine(app: AppState, d: Device) {
+@Composable internal fun LinkLine(app: AppState, d: Device) {
     val l = app.lang
     val driver = Driver.of(d.driver)
     when (app.link) {
         Link.READY -> Status(T.READY(l), true)
-        Link.WAKING -> { Status(T.WAKING(l), false); TextButton({ app.connect(d) }) { Text(T.RETRY(l)) } }
+        Link.WAKING -> { Status(T.WAKING(l), false); TextButton({ if (d.via == "toy") app.startVehicle(d) else app.connect(d) }) { Text(T.RETRY(l)) } }
         Link.ERROR -> {
             Status((app.linkProblem ?: Problem.UNREACHABLE).text()(l), false)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton({ app.connect(d) }) { Text(T.RETRY(l)) }
+                OutlinedButton({ if (d.via == "toy") app.startVehicle(d) else app.connect(d) }) { Text(T.RETRY(l)) }
                 if (app.linkProblem == Problem.NEEDS_PAIRING || app.linkProblem == Problem.CHANGED_DEVICE)
                     Button({ app.pairAgain(d) }) { Text(T.PAIR_AGAIN(l)) }
             }
@@ -100,7 +100,7 @@ import kotlin.math.roundToInt
             power.forEach { K(it, Modifier.size(64.dp), if (it == Key.POWER_OFF) rest else MaterialTheme.colorScheme.primary,
                 if (it == Key.POWER_OFF) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onPrimary) }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { K(Key.LIGHT); K(Key.APPS); K(Key.SOURCE) }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { K(Key.LIGHT); K(Key.APPS); K(Key.FIND); K(Key.DOCK); K(Key.SOURCE) }
     }
 
     if (app.level != null && d.via == "net") {
