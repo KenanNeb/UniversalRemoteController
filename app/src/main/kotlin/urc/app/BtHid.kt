@@ -9,7 +9,6 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import androidx.annotation.RequiresApi
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -17,8 +16,8 @@ import urc.app.ui.BtKeyboard
 import urc.core.Key
 
 /** Android's own "HID device" role: other devices see the phone as an ordinary keyboard with media keys. */
-@RequiresApi(28)
-@SuppressLint("MissingPermission") // asked for in start()
+// Permission is asked for in start(); AndroidPhone creates this class only on Android 9 and later.
+@SuppressLint("MissingPermission", "NewApi")
 class BtHid private constructor(private val context: Context, private val adapter: BluetoothAdapter) : BtKeyboard {
     override var connected by mutableStateOf<String?>(null); private set
     override var address by mutableStateOf<String?>(null); private set

@@ -151,18 +151,21 @@ class AppState(val phone: Phone, private val scope: CoroutineScope, private val 
 
     // ------------------------------------------------------------ infrared
 
+    /** Signals and commands still on their way. While a key is held, repeats that cannot keep up are dropped. */
+    private val pending = java.util.concurrent.atomic.AtomicInteger()
     private var toggle = false
     fun send(s: IrSignal?) {
         val to = sender
         if (s == null || to == null) { message = if (s == null) T.E_IR else T.NO_IR; return }
+        pending.incrementAndGet()
         scope.launch(line) {
             try { to.send(s); if (message != null) withContext(Dispatchers.Main) { message = null } } catch (e: Exception) {
                 val t = (e as? RemoteException)?.problem?.text() ?: T.E_IR
                 withContext(Dispatchers.Main) { message = t }
-            }
+            } finally { pending.decrementAndGet() }
         }
     }
-    fun send(c: IrCode, fresh: Boolean = true) { if (fresh) toggle = !toggle; send(c.signal(toggle)) }
+    fun send(c: IrCode, fresh: Boolean = true) { if (!fresh && pending.get() > 0) return; if (fresh) toggle = !toggle; send(c.signal(toggle)) }
 
     fun acStart(c: AcCodes) = c.nearest(AcState("cool", "auto", "", "24"))
     private val acCache = HashMap<String, AcCodes>()
@@ -227,6 +230,7 @@ class AppState(val phone: Phone, private val scope: CoroutineScope, private val 
     }
 
     private fun withLive(d: Device, key: Key? = null, action: (Remote) -> Unit) {
+        pending.incrementAndGet()
         scope.launch(line) {
             try {
                 // Devices drop idle connections, so one silent second try is normal.
@@ -241,7 +245,7 @@ class AppState(val phone: Phone, private val scope: CoroutineScope, private val 
                     runCatching { Lan.wake(mac) }
                     withContext(Dispatchers.Main) { link = Link.WAKING }
                 } else fail(e)
-            }
+            } finally { pending.decrementAndGet() }
         }
     }
 
@@ -276,7 +280,7 @@ class AppState(val phone: Phone, private val scope: CoroutineScope, private val 
         when (d.via) {
             "ir" -> d.keys[key]?.let { send(IrCode(it), fresh) }
             "bt" -> if (phone.bluetooth?.press(key) != true) message = T.BT_LOST
-            else -> withLive(d, key) { it.press(key) }
+            else -> if (fresh || pending.get() == 0) withLive(d, key) { it.press(key) }
         }
         if (fresh && prefs.vibrate) phone.vibrate()
     }
