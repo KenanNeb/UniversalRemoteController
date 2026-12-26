@@ -1,8 +1,7 @@
-package urc.app
+package urc.walk
 
 import android.content.Context
 import android.content.Intent
-import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -19,7 +18,7 @@ import java.io.File
 @RunWith(AndroidJUnit4::class)
 class AppTest {
     private val ui = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val context: Context = InstrumentationRegistry.getInstrumentation().context
 
     private fun see(s: BySelector, what: String, ms: Long = 15_000): UiObject2 {
         val o = ui.wait(Until.findObject(s), ms)
@@ -36,7 +35,7 @@ class AppTest {
     }
 
     private fun start() {
-        context.startActivity(context.packageManager.getLaunchIntentForPackage(context.packageName)!!
+        context.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setClassName("com.universalremote.pult", "urc.app.MainActivity")
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
     }
 

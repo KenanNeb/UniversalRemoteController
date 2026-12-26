@@ -21,7 +21,7 @@ jobs:
         with: { distribution: temurin, java-version: 21 }
       - uses: gradle/actions/setup-gradle@v4
       - name: Test and build
-        run: ./gradlew :core:test :app:lintRelease :app:assembleRelease :app:assembleReleaseAndroidTest --stacktrace
+        run: ./gradlew :core:test :app:lintRelease :app:assembleRelease :walk:assembleWalk --stacktrace
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -34,7 +34,7 @@ jobs:
           name: UniversalPult
           path: |
             app/build/outputs/apk/release/app-release.apk
-            app/build/outputs/apk/androidTest/release/app-release-androidTest.apk
+            walk/build/outputs/apk/walk/walk-walk.apk
 
   phone:
     needs: build
@@ -45,7 +45,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { name: UniversalPult, path: app/build/outputs/apk }
+        with: { name: UniversalPult, path: . }
       - name: Let the emulator use the processor directly
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -112,7 +112,7 @@ jobs:
       - name: Push the apk branch
         run: |
           mkdir out
-          cp apk/release/app-release.apk out/UniversalPult.apk
+          cp apk/app/build/outputs/apk/release/app-release.apk out/UniversalPult.apk
           cp -r pictures/shots/shots out/screenshots
           cd out
           echo "Built from ${GITHUB_SHA}. Source: main branch." > README.md
