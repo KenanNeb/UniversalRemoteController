@@ -1,0 +1,65 @@
+package urc.app
+
+import android.content.Context
+import android.os.Bundle
+import android.view.KeyEvent
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import urc.app.ui.AppState
+import urc.app.ui.UrcApp
+import urc.app.ui.UrcTheme
+
+class Holder(context: Context) : ViewModel() {
+    val phone = AndroidPhone(context.applicationContext)
+    val app = AppState(phone, viewModelScope)
+    override fun onCleared() = phone.close()
+}
+
+class MainActivity : ComponentActivity() {
+    private lateinit var holder: Holder
+
+    private val openFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(holder.phone::fileChosen) }
+    private val permission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { holder.phone.bt?.permission(it.values.all { ok -> ok }) }
+    private val visible = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        holder = ViewModelProvider(this, viewModelFactory { initializer { Holder(this@MainActivity) } })[Holder::class.java]
+        holder.phone.openFile = { openFile.launch(arrayOf("*/*")) }
+        holder.phone.bt?.askPermission = permission::launch
+        holder.phone.bt?.launch = visible::launch
+        val app = holder.app
+        setContent {
+            UrcTheme {
+                BackHandler { if (!app.back()) finish() }
+                Box(Modifier.safeDrawingPadding().imePadding()) { UrcApp(app) }
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        holder.phone.openFile = {}
+        holder.phone.bt?.askPermission = {}
+        holder.phone.bt?.launch = {}
+        super.onDestroy()
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean = when (keyCode) {
+        KeyEvent.KEYCODE_VOLUME_UP -> holder.app.volumeKey(true) || super.onKeyDown(keyCode, event)
+        KeyEvent.KEYCODE_VOLUME_DOWN -> holder.app.volumeKey(false) || super.onKeyDown(keyCode, event)
+        else -> super.onKeyDown(keyCode, event)
+    }
+}

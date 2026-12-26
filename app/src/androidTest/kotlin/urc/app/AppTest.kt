@@ -1,0 +1,68 @@
+package urc.app
+
+import android.content.Context
+import android.content.Intent
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
+import androidx.test.uiautomator.Until
+import org.junit.Assert.assertNotNull
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+/** Walks through the real, shrunk app the way a person would. */
+@RunWith(AndroidJUnit4::class)
+class AppTest {
+    private val ui = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+    private val context: Context = ApplicationProvider.getApplicationContext()
+
+    private fun see(s: BySelector, what: String, ms: Long = 15_000): UiObject2 {
+        val o = ui.wait(Until.findObject(s), ms)
+        if (o == null) shot("missing")
+        assertNotNull("not on screen: $what", o)
+        return o
+    }
+    private fun tap(text: String) = see(By.text(text), text).click()
+    private fun press(label: String) = see(By.desc(label), label).click()
+    private fun shot(name: String) {
+        ui.waitForIdle()
+        val dir = File(context.getExternalFilesDir(null), "shots").apply { mkdirs() }
+        ui.takeScreenshot(File(dir, "$name.png"))
+    }
+
+    private fun start() {
+        context.startActivity(context.packageManager.getLaunchIntentForPackage(context.packageName)!!
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+    }
+
+    @Test fun addDevicesAndUseThem() {
+        start()
+        // Any phone language: the first screen always has the settings button, where the language is set.
+        see(By.desc(java.util.regex.Pattern.compile("Settings|Parametrlər|Ayarlar|Настройки")), "settings").click()
+        tap("Azərbaycanca"); shot("settings"); press("Geri")
+        shot("home-empty")
+
+        tap("Cihaz əlavə et"); shot("add")
+        tap("İnfraqırmızı"); tap("Televizor"); shot("brands")
+        tap("Arçelik"); shot("try")
+        tap("Xeyr, növbəti"); tap("Bəli, işləyir"); tap("Yadda saxla")
+        press("Səsi artır"); press("Yandır/söndür"); shot("tv")
+        press("Geri")
+
+        tap("Cihaz əlavə et"); tap("İnfraqırmızı"); tap("Kondisioner"); tap("Beko")
+        tap("Bəli, işləyir"); tap("Yadda saxla")
+        press("Yandır"); press("İstilik −"); see(By.text("23°"), "23°"); shot("ac")
+        press("Geri"); shot("home")
+
+        tap("Cihaz əlavə et"); tap("Wi‑Fi"); see(By.text("Yenidən axtar"), "scan finished", 40_000); shot("wifi")
+        press("Geri"); press("Geri")
+
+        // Everything is still there after a restart.
+        start(); see(By.text("Arçelik televizor"), "saved TV"); see(By.text("Beko kondisioner"), "saved AC").click(); see(By.text("23°"), "saved temperature")
+    }
+}
