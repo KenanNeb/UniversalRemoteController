@@ -7,6 +7,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import org.junit.Assert.assertNotNull
@@ -26,8 +27,13 @@ class AppTest {
         assertNotNull("not on screen: $what", o)
         return o
     }
-    private fun tap(text: String) = see(By.text(text), text).click()
-    private fun press(label: String) = see(By.desc(label), label).click()
+    /** A list may be redrawn between finding an item and touching it. */
+    private fun click(s: BySelector, what: String) {
+        repeat(4) { try { see(s, what).click(); return } catch (_: StaleObjectException) { ui.waitForIdle() } }
+        see(s, what).click()
+    }
+    private fun tap(text: String) = click(By.text(text), text)
+    private fun press(label: String) = click(By.desc(label), label)
     private fun shot(name: String) {
         ui.waitForIdle()
         val dir = File(context.getExternalFilesDir(null), "shots").apply { mkdirs() }

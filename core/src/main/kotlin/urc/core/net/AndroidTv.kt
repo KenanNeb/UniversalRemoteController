@@ -11,7 +11,6 @@ import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import java.security.interfaces.RSAPublicKey
 import java.security.spec.PKCS8EncodedKeySpec
-import java.text.SimpleDateFormat
 import java.util.*
 import java.util.concurrent.atomic.AtomicReference
 import javax.net.ssl.SSLSocket
@@ -98,11 +97,16 @@ class Identity(val key: PrivateKey, val cert: X509Certificate) {
             }
             val sha256Rsa = tlv(0x30, tlv(0x06, byteArrayOf(0x2A, 0x86.toByte(), 0x48, 0x86.toByte(), 0xF7.toByte(), 0x0D, 1, 1, 0x0B)), tlv(0x05))
             val name = tlv(0x30, tlv(0x31, tlv(0x30, tlv(0x06, byteArrayOf(0x55, 4, 3)), tlv(0x0C, "atvremote".toByteArray()))))
-            val fmt = SimpleDateFormat("yyyyMMddHHmmss'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
             // Backdated: many TVs lose their clock when unplugged.
-            val dates = tlv(0x30, tlv(0x18, "20200101000000Z".toByteArray()), tlv(0x18, fmt.format(Date(4_102_444_800_000)).toByteArray()))
+            val dates = tlv(0x30, tlv(0x17, "200101000000Z".toByteArray()), tlv(0x17, "491231235959Z".toByteArray()))
+            // Basic constraints and an alternative name, as the TV's own phone app has them.
+            fun ext(id: Int, critical: Boolean, v: ByteArray) =
+                tlv(0x30, tlv(0x06, byteArrayOf(0x55, 0x1D, id.toByte())), if (critical) byteArrayOf(1, 1, -1) else ByteArray(0), tlv(0x04, v))
+            val extensions = tlv(0xA3, tlv(0x30,
+                ext(0x13, true, tlv(0x30, byteArrayOf(1, 1, -1), byteArrayOf(2, 1, 0))),
+                ext(0x11, false, tlv(0x30, tlv(0x82, "atvremote".toByteArray())))))
             val serial = tlv(0x02, BigInteger(63, SecureRandom()).add(BigInteger.ONE).toByteArray())
-            val tbs = tlv(0x30, tlv(0xA0, tlv(0x02, byteArrayOf(2))), serial, sha256Rsa, name, dates, name, pair.public.encoded)
+            val tbs = tlv(0x30, tlv(0xA0, tlv(0x02, byteArrayOf(2))), serial, sha256Rsa, name, dates, name, pair.public.encoded, extensions)
             val sig = Signature.getInstance("SHA256withRSA").apply { initSign(pair.private); update(tbs) }.sign()
             return Identity(pair.private, parse(tlv(0x30, tbs, sha256Rsa, tlv(0x03, byteArrayOf(0), sig))))
         }
