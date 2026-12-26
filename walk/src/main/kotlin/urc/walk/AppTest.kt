@@ -10,7 +10,6 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
-import org.junit.Assert.assertNotNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
@@ -22,10 +21,16 @@ class AppTest {
     private val context: Context = InstrumentationRegistry.getInstrumentation().context
 
     private fun see(s: BySelector, what: String, ms: Long = 15_000): UiObject2 {
-        val o = ui.wait(Until.findObject(s), ms)
-        if (o == null) shot("missing")
-        assertNotNull("not on screen: $what", o)
-        return o
+        val end = System.currentTimeMillis() + ms
+        while (true) {
+            ui.wait(Until.findObject(s), 5_000)?.let { return it }
+            // A busy test computer: Android itself asks whether to wait for one of its own parts.
+            ui.findObject(By.res("android", "aerr_wait"))?.let { runCatching { it.click() } }
+            if (System.currentTimeMillis() > end) break
+        }
+        shot("missing")
+        val seen = ui.findObjects(By.textStartsWith("")).mapNotNull { runCatching { it.text }.getOrNull() }
+        throw AssertionError("not on screen: $what; there is $seen in ${ui.currentPackageName}")
     }
     /** A list may be redrawn between finding an item and touching it. */
     private fun click(s: BySelector, what: String) {
@@ -48,7 +53,7 @@ class AppTest {
     @Test fun addDevicesAndUseThem() {
         start()
         // Any phone language: the first screen always has the settings button, where the language is set.
-        see(By.desc(java.util.regex.Pattern.compile("Settings|Parametrlər|Ayarlar|Настройки")), "settings").click()
+        see(By.desc(java.util.regex.Pattern.compile("Settings|Parametrlər|Ayarlar|Настройки")), "settings", 90_000).click()
         tap("Azərbaycanca"); shot("settings"); press("Geri")
         shot("home-empty")
 

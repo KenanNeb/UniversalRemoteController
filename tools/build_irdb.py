@@ -20,7 +20,10 @@ ROOT = os.path.dirname(HERE)
 FLIPPER_CC0_SINCE = "2319685f2cbf0cd3f809609622cade14d24fb819"
 MAX_US = 1_900_000  # Android refuses bursts of two seconds and more
 
-KEYNAMES = json.load(open(os.path.join(ROOT, "core/src/main/resources/keynames.json"), encoding="utf8"))
+KEYNAMES = {}
+for line in open(os.path.join(ROOT, "core/src/commonMain/kotlin/urc/core/KeyNames.kt"), encoding="utf8"):
+    m = re.fullmatch(r"([A-Z0-9_]+): (.+)", line.rstrip("\n"))
+    if m: KEYNAMES[m[1]] = m[2].split(" | ")
 
 
 def clean(name):

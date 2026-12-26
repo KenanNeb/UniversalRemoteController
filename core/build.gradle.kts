@@ -1,20 +1,29 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
-    kotlin("jvm")
+    kotlin("multiplatform")
     kotlin("plugin.serialization")
 }
 
-kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
-java { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
-
-dependencies {
-    api("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
-    api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
-    api("com.squareup.okhttp3:okhttp:4.12.0")
-    testImplementation(kotlin("test"))
-    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
+kotlin {
+    compilerOptions { freeCompilerArgs.add("-Xexpect-actual-classes"); optIn.add("kotlin.uuid.ExperimentalUuidApi") }
+    jvm { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
+    // The iPhone half is built on a Mac only.
+    if (org.gradle.internal.os.OperatingSystem.current().isMacOsX) { iosArm64(); iosSimulatorArm64() }
+    sourceSets {
+        commonMain.dependencies {
+            api("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
+            api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+        }
+        jvmTest.dependencies {
+            implementation(kotlin("test-junit5"))
+            implementation("com.squareup.okhttp3:mockwebserver:4.12.0")
+        }
+    }
 }
 
-tasks.test {
+tasks.withType<JavaCompile>().configureEach { sourceCompatibility = "17"; targetCompatibility = "17" }
+tasks.named<Test>("jvmTest") {
     useJUnitPlatform()
     // The infrared database is built into the app's assets; tests read the very same file.
     systemProperty("irdb", rootProject.file("app/src/main/assets/irdb").path)

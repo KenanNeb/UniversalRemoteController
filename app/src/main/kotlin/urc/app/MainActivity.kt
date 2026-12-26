@@ -23,7 +23,7 @@ import urc.app.ui.UrcTheme
 
 class Holder(context: Context) : ViewModel() {
     val phone = AndroidPhone(context.applicationContext)
-    val app = AppState(phone, viewModelScope)
+    val app = AppState(phone, viewModelScope, Dispatchers.IO)
     override fun onCleared() = phone.close()
 }
 

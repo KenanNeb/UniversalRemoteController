@@ -24,6 +24,8 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
+    // The screens are shared with the iPhone app.
+    sourceSets["main"].kotlin.srcDir("../ui/src")
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     // The database is read piece by piece, so it must stay uncompressed; its pieces are compressed already.
     androidResources { noCompress += "bin" }

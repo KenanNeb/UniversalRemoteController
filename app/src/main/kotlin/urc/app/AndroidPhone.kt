@@ -52,14 +52,15 @@ class AndroidPhone(private val context: Context) : Phone {
 
     override val systemLanguage: String get() = context.resources.configuration.locales[0]?.language ?: Locale.getDefault().language
 
-    override fun network(): Pair<Inet4Address, Int>? {
+    override val canAskEverybody get() = true
+    override fun network(): Pair<String, Int>? {
         val c = context.getSystemService(ConnectivityManager::class.java) ?: return null
         @Suppress("DEPRECATION") val all = listOfNotNull(c.activeNetwork) + c.allNetworks
         for (n in all) {
             val caps = c.getNetworkCapabilities(n) ?: continue
             if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) && !caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) continue
             if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) continue
-            c.getLinkProperties(n)?.linkAddresses?.forEach { a -> (a.address as? Inet4Address)?.let { return it to a.prefixLength } }
+            c.getLinkProperties(n)?.linkAddresses?.forEach { a -> (a.address as? Inet4Address)?.hostAddress?.let { return it to a.prefixLength } }
         }
         return null
     }
