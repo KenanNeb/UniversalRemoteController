@@ -73,6 +73,12 @@ class AppTest {
         tap("Cihaz əlavə et"); tap("Wi‑Fi"); see(By.text("Yenidən axtar"), "scan finished", 40_000); shot("wifi")
         press("Geri"); press("Geri")
 
+        // Driving: a helicopter by infrared, and the list of what can be driven.
+        tap("Cihaz əlavə et"); tap("Maşın, dron, vertolyot"); shot("vehicles")
+        tap("Syma S107 / S105"); see(By.textContains("Yadda saxla"), "save"); shot("helicopter-setup"); tap("Yadda saxla")
+        see(By.text("Dayandır"), "stop button"); shot("helicopter"); tap("Dayandır")
+        press("Geri")
+
         // Everything is still there after a restart.
         start(); see(By.text("Arçelik televizor"), "saved TV"); see(By.text("Beko kondisioner"), "saved AC").click(); see(By.text("23°"), "saved temperature")
     }

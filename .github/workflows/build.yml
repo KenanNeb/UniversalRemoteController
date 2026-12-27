@@ -1,7 +1,7 @@
 name: Build
 on:
   push:
-    branches: [main, "claude/**"]
+    branches: [main, davam, "claude/**"]
   pull_request:
   workflow_dispatch:
 
@@ -98,7 +98,7 @@ jobs:
 
   # Puts the finished app on the "apk" branch, so a phone can download it without a GitHub account.
   publish:
-    needs: [phone, real]
+    needs: phone
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:

@@ -68,6 +68,7 @@ class RealAndroidTest {
             println("TV: first connection: $it")
             val uid = Regex("uid:(\\d+)").find(adb("shell", "pm", "list", "packages", "-U", "com.google.android.tv.remote.service"))?.groupValues?.get(1)
             println(adb("shell", "logcat", "-d", "-t", "400", "--uid=$uid").takeLast(9000))
+            System.setProperty("javax.net.debug", "ssl:handshake")
             adb("shell", "am", "force-stop", "com.google.android.tv.remote.service"); Thread.sleep(15_000)
             println(adb("shell", "cat /proc/net/tcp6 | grep -iE ':194[23] '"))
         }

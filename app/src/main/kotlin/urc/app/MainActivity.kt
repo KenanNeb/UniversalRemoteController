@@ -1,6 +1,7 @@
 package urc.app
 
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
@@ -33,6 +34,7 @@ class MainActivity : ComponentActivity() {
 
     private val openFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(holder.phone::fileChosen) }
     private val permission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { holder.phone.bt?.permission(it.values.all { ok -> ok }) }
+    private val blePermission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { holder.phone.blePermission(it.values.all { ok -> ok }) }
     private val visible = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -42,6 +44,8 @@ class MainActivity : ComponentActivity() {
         holder.phone.openFile = { openFile.launch(arrayOf("*/*")) }
         holder.phone.bt?.askPermission = permission::launch
         holder.phone.bt?.launch = visible::launch
+        holder.phone.askBle = blePermission::launch
+        holder.phone.switchOn = visible::launch
         val app = holder.app
         setContent {
             UrcTheme {
@@ -51,10 +55,18 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Opened by plugging the adapter in, or brought back with it in place. */
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); holder.phone.usb.look() }
+    override fun onResume() { super.onResume(); holder.phone.usb.look() }
+    /** Nothing may keep driving while the app cannot be seen. */
+    override fun onStop() { holder.app.rest(); super.onStop() }
+
     override fun onDestroy() {
         holder.phone.openFile = {}
         holder.phone.bt?.askPermission = {}
         holder.phone.bt?.launch = {}
+        holder.phone.askBle = {}
+        holder.phone.switchOn = {}
         super.onDestroy()
     }
 

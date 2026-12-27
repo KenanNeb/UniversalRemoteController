@@ -1,7 +1,15 @@
 package urc.app
 
+import android.Manifest
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothManager
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.hardware.ConsumerIrManager
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
@@ -14,7 +22,9 @@ import urc.app.ui.BtKeyboard
 import urc.app.ui.Phone
 import urc.core.ir.IrDb
 import urc.core.ir.IrSignal
+import urc.core.net.Ble
 import urc.core.net.IrSender
+import urc.core.net.IrSound
 import java.io.File
 import java.net.Inet4Address
 import java.util.Locale
@@ -32,6 +42,41 @@ class AndroidPhone(private val context: Context) : Phone {
                 m.transmit(f, s.pattern)
             }
         }
+    }
+
+    val usb = UsbAdapter(context)
+    override val adapter get() = usb.adapter
+
+    override val sound: IrSender = object : IrSender {
+        override fun send(s: IrSignal) {
+            val b = IrSound.samples(s)
+            val t = AudioTrack.Builder()
+                .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build())
+                .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(48_000).setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build())
+                .setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes(b.size * 2).build()
+            try {
+                t.write(b, 0, b.size); t.play()
+                val end = System.currentTimeMillis() + b.size / 96 + 300
+                while (t.playbackHeadPosition < b.size / 2 && System.currentTimeMillis() < end) Thread.sleep(5)
+            } finally { t.release() }
+        }
+    }
+
+    private val radio: BluetoothAdapter? = context.getSystemService(BluetoothManager::class.java)?.adapter
+    override val ble: Ble? = radio?.let { AndroidBle(context, it) }
+    var askBle: (Array<String>) -> Unit = {}
+    var switchOn: (Intent) -> Unit = {}
+    private var bleAnswer: ((Boolean) -> Unit)? = null
+    override fun allowBle(done: (Boolean) -> Unit) {
+        if (radio == null) { done(false); return }
+        val need = if (Build.VERSION.SDK_INT >= 31) arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT) else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+        bleAnswer = done
+        if (need.any { context.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }) askBle(need) else blePermission(true)
+    }
+    fun blePermission(ok: Boolean) {
+        val on = ok && radio?.isEnabled == true
+        if (ok && !on) switchOn(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
+        bleAnswer?.invoke(on); bleAnswer = null
     }
 
     val bt: BtHid? = if (Build.VERSION.SDK_INT >= 28) BtHid.create(context) else null
@@ -107,5 +152,5 @@ class AndroidPhone(private val context: Context) : Phone {
         waiting?.invoke(name, text); waiting = null
     }
 
-    fun close() { bt?.close() }
+    fun close() { bt?.close(); usb.close() }
 }
