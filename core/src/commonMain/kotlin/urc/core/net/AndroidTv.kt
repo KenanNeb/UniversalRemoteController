@@ -94,8 +94,8 @@ class AndroidTv(private val cfg: DeviceConfig) : MappedRemote<Any>(KEYS) {
         s.timeoutMs = 0
         sock = s; dead = null; started = false
         Sys.thread("atv-reader") { loop(s) }
-        val end = System.currentTimeMillis() + 6000
-        while (!started && dead == null && System.currentTimeMillis() < end) Sys.sleep(20)
+        val end = Sys.now() + 6000
+        while (!started && dead == null && Sys.now() < end) Sys.sleep(20)
         dead?.let { throw RemoteException(Problem.NEEDS_PAIRING, it.message, it) }
         if (!started) { close(); throw RemoteException(Problem.UNREACHABLE, "no answer") }
     }
