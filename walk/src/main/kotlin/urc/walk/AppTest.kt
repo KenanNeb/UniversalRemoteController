@@ -73,6 +73,10 @@ class AppTest {
         tap("Cihaz əlavə et"); tap("Wi‑Fi"); see(By.text("Yenidən axtar"), "scan finished", 40_000); shot("wifi")
         press("Geri"); press("Geri")
 
+        // The emulator has no infrared light, so the sound plug sends from here on.
+        press("Parametrlər"); tap("Səs yuvasına taxılan adapter (səsi tam aç)"); press("Geri")
+        see(By.text("Arçelik televizor"), "saved TV").click(); press("Səsi artır"); press("Geri")
+
         // Driving: a helicopter by infrared, and the list of what can be driven.
         tap("Cihaz əlavə et"); tap("Maşın, dron, vertolyot"); shot("vehicles")
         tap("Syma S107 / S105"); see(By.textContains("Yadda saxla"), "save"); shot("helicopter-setup"); tap("Yadda saxla")
