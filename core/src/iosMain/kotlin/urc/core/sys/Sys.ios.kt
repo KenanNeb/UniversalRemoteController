@@ -287,7 +287,7 @@ private class AppleWire(ip: String, port: Int, tls: Tls?) : Wire {
         if (b.isEmpty()) return
         var done = false; var bad: String? = null
         val d = b.usePinned { dispatch_data_create(it.addressOf(0), b.size.convert(), null, null) }
-        nw_connection_send(link, d, NW_CONNECTION_DEFAULT_MESSAGE_CONTEXT, false) { e -> locked { done = true; if (e != null) bad = name(e); change.broadcast() } }
+        nw_connection_send(link, d, nw_content_context_create("urc"), true) { e -> locked { done = true; if (e != null) bad = name(e); change.broadcast() } }
         val end = Sys.now() + 15_000
         locked { while (!done && !isClosed) if (!pause(end)) throw TimedOut(); if (!done || bad != null) throw IOException(bad ?: "closed", null) }
     }
