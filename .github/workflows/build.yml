@@ -124,11 +124,13 @@ jobs:
             shots-iphone
             check.txt
 
-  # Puts the finished apps on the "apk" branch, so a phone can download them without a GitHub account.
+  # Put the finished apps on the "apk" branch, so a phone can download them without a GitHub account.
+  # Each app has its own job: a Mac can be a long wait, and the Android app should not wait with it.
   publish:
-    needs: [phone, iphone]
+    needs: phone
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    concurrency: { group: apk-branch, cancel-in-progress: false }
     permissions:
       contents: write
     steps:
@@ -137,18 +139,19 @@ jobs:
         with: { name: UniversalPult, path: apk }
       - uses: actions/download-artifact@v4
         with: { name: shots-35, path: pictures }
+      - run: .github/scripts/publish.sh UniversalPult.apk apk/app/build/outputs/apk/release/app-release.apk screenshots pictures/shots/shots
+        env: { TOKEN: "${{ github.token }}" }
+
+  publish-iphone:
+    needs: iphone
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    concurrency: { group: apk-branch, cancel-in-progress: false }
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: iphone, path: iphone }
-      - name: Push the apk branch
-        run: |
-          mkdir out
-          cp apk/app/build/outputs/apk/release/app-release.apk out/UniversalPult.apk
-          cp iphone/ios/build/out/UniversalPult.ipa out/UniversalPult.ipa
-          cp -r pictures/shots/shots out/screenshots
-          cp -r iphone/shots-iphone out/screenshots-iphone
-          cd out
-          echo "Built from ${GITHUB_SHA}. Source: main branch." > README.md
-          git init -q -b apk
-          git add .
-          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "App built from ${GITHUB_SHA::7}"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}" apk
+      - run: .github/scripts/publish.sh UniversalPult.ipa iphone/ios/build/out/UniversalPult.ipa screenshots-iphone iphone/shots-iphone
+        env: { TOKEN: "${{ github.token }}" }
