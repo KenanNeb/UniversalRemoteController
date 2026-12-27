@@ -70,7 +70,7 @@ class RealAndroidTest {
             println(adb("shell", "logcat", "-d", "-t", "400", "--uid=$uid").takeLast(9000))
             // Another program with the very same certificate, to tell a fault here from one in the TV image.
             fun pem(name: String, kind: String, b: ByteArray) = java.io.File.createTempFile(name, ".pem").apply { writeText("-----BEGIN $kind-----\n" + java.util.Base64.getMimeEncoder(64, "\n".toByteArray()).encodeToString(b) + "\n-----END $kind-----\n") }.path
-            val id = cfg.identity(); val c = pem("c", "CERTIFICATE", id.cert); val k = pem("k", "RSA PRIVATE KEY", id.key)
+            val id = cfg.identity(); val c = pem("cert", "CERTIFICATE", id.cert); val k = pem("key", "RSA PRIVATE KEY", id.key)
             for (extra in listOf("-tls1_2 -cert $c -key $k", "-tls1_3 -cert $c -key $k", "-tls1_2")) println("TV: openssl $extra: " +
                 ProcessBuilder("sh", "-c", "sleep 3 | timeout 10 openssl s_client -connect 127.0.0.1:${cfg.port} $extra 2>&1 | grep -vE '^[A-Za-z0-9+/=]{64}$' | head -40").start().inputStream.reader().readText())
             println(adb("shell", "logcat", "-d", "-t", "3000").lines().filter { l -> listOf("AtvRemote", "SSL", "onscrypt", "TvRemote", "Tls").any { it in l } }.takeLast(60).joinToString("\n"))
