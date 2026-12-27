@@ -112,6 +112,7 @@ jobs:
         run: tools/iphone.sh simulator
       - name: Try it in the simulator
         run: .github/scripts/simulator.sh
+        timeout-minutes: 10
       - name: Build for a phone
         run: tools/iphone.sh device
       - uses: actions/upload-artifact@v4
