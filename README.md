@@ -77,7 +77,7 @@ Proqram yalnız yerli şəbəkə ünvanları ilə danışır və heç nəyi inte
 Hər dəyişiklikdən sonra GitHub-da avtomatik yoxlanır:
 
 - **Android 10 və 15 (virtual telefon):** proqram quraşdırılır, televizor, kondisioner və vertolyot əlavə olunur, düymələr basılır, yenidən açanda hamısı yerindədir.
-- **iPhone (virtual):** proqram açılır, ekranlar işləyir, baza, yaddaş, səs və şifrəli qoşulma yoxlanır.
+- **iPhone (virtual):** 7 ekran açılır, kod bazası, yaddaş, səs və şifrəli qoşulma yoxlanır; düymələrə basılmır.
 - **Protokollar:** infraqırmızı kodlar, adapter mesajları və Wi‑Fi cihazların hamısı üçün 45 avtomatik sınaq; cihazların yerində onları təqlid edən proqramlar dayanır.
 - **ADB:** əsl Android sistemi ilə yoxlanıb.
 - **Google TV:** virtual televizorda ekrandakı kodla tanışlıq işləyir, ondan sonrakı qoşulma isə virtual televizorda alınmır. Əsl televizorda yoxlanmayıb.
