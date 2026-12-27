@@ -80,7 +80,7 @@ Hər dəyişiklikdən sonra GitHub-da avtomatik yoxlanır:
 - **iPhone (virtual):** 7 ekran açılır, kod bazası, yaddaş, səs və şifrəli qoşulma yoxlanır; düymələrə basılmır.
 - **Protokollar:** infraqırmızı kodlar, adapter mesajları və Wi‑Fi cihazların hamısı üçün 45 avtomatik sınaq; cihazların yerində onları təqlid edən proqramlar dayanır.
 - **ADB:** əsl Android sistemi ilə yoxlanıb.
-- **Google TV:** virtual televizorda ekrandakı kodla tanışlıq işləyir, ondan sonrakı qoşulma isə virtual televizorda alınmır. Əsl televizorda yoxlanmayıb.
+- **Google TV:** virtual televizorda ekrandakı kodla tanışlıq işləyir. Ondan sonrakı idarə orada yoxlana bilmir: virtual televizor bütün proqramların qoşulmasını kəsir. Əsl televizorda yoxlanmayıb.
 
 Əsl cihazla **yoxlanmayıb**: infraqırmızı adapterlər və telefonun öz işığı, televizor və kondisionerlər, tozsoranlar, dron, oyuncaqlar, Bluetooth. Orada nəsə işləmirsə, bu proqramın səhvi ola bilər.
 
