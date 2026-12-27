@@ -80,7 +80,7 @@ class AppTest {
         // Driving: a helicopter by infrared, and the list of what can be driven.
         tap("Cihaz əlavə et"); tap("Maşın, dron, vertolyot"); shot("vehicles")
         tap("Syma S107 / S105"); see(By.textContains("Yadda saxla"), "save"); shot("helicopter-setup"); tap("Yadda saxla")
-        see(By.text("Dayandır"), "stop button"); shot("helicopter"); tap("Dayandır")
+        see(By.desc("Dayandır"), "stop button"); shot("helicopter"); press("Dayandır")
         press("Geri")
 
         // Everything is still there after a restart.
